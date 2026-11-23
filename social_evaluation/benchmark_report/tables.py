@@ -207,6 +207,12 @@ class TableExportMixin:
     # ------------------------------------------------------------------
     # Public helpers
     # ------------------------------------------------------------------
+    def _table_labels(self, group_key: str) -> Dict[str, str]:
+        """The group's metric labels its summary table shows (``table_metrics``, else all)."""
+        labels = self.config.metric_groups[group_key]
+        keys = self.config.metric_group_table_metrics.get(group_key)
+        return {k: labels[k] for k in keys if k in labels} if keys else labels
+
     def get_styled_metric_table(
         self,
         group_key: str,
@@ -214,7 +220,7 @@ class TableExportMixin:
         cmap_name: Optional[str] = "viridis",
         show_std: bool = True,
     ) -> pd.DataFrame:
-        metric_labels = self.config.metric_groups[group_key]
+        metric_labels = self._table_labels(group_key)
         return self._build_styled_metric_table(
             metric_labels, cmap_name=cmap_name, show_std=show_std
         )
@@ -226,7 +232,7 @@ class TableExportMixin:
         cmap_name: Optional[str] = "viridis",
         show_std: bool = True,
     ) -> pd.DataFrame:
-        metric_labels = self.config.metric_groups[group_key]
+        metric_labels = self._table_labels(group_key)
         return self._build_styled_metric_table(
             metric_labels,
             weight_by_success=True,
@@ -249,15 +255,11 @@ class TableExportMixin:
         (``<group>_weighted_summary_by_navigator.tex``), off by default."""
         output_path = self.output_dir_tables()
         output_path.mkdir(parents=True, exist_ok=True)
-        groups_to_export = (
-            {
-                k: self.config.metric_groups[k]
-                for k in group_keys
-                if k in self.config.metric_groups
-            }
-            if group_keys
-            else self.config.metric_groups
-        )
+        groups_to_export = {
+            k: self._table_labels(k)
+            for k in (group_keys or self.config.metric_groups)
+            if k in self.config.metric_groups
+        }
         for group_key, metric_labels in groups_to_export.items():
             styled_df = self._build_styled_metric_table(
                 metric_labels, cmap_name=cmap_name, show_std=show_std

@@ -146,7 +146,7 @@ def _build_metric_group_order(
     if plots_dir.exists():
         for path in sorted(plots_dir.glob("*plots_by_*.png")):
             match = re.match(
-                r"^(?P<group>.+?)_(?:box|violin)plots_by_(?:navigator|algorithm)(?:_page\d+)?\.png$",
+                r"^(?P<group>.+?)_(?:box|violin|bar)plots_by_(?:navigator|algorithm)(?:_page\d+)?\.png$",
                 path.name,
             )
             if match:
@@ -198,7 +198,8 @@ def _append_metric_group_plot_sections(
     placement: Optional[str] = None,
 ) -> None:
     groups_with_plots = [
-        group for group in metric_groups if group["box_plots"] or group["violin_plots"]
+        group for group in metric_groups
+        if group["box_plots"] or group["violin_plots"] or group.get("bar_plots")
     ]
     if not groups_with_plots:
         return
@@ -235,6 +236,18 @@ def _append_metric_group_plot_sections(
                     rf"Violin plots of {title.lower()} metrics by algorithm across benchmark environments."
                 ),
                 label=rf"fig:{label_prefix}_violinplots_by_algorithm",
+                placement=placement,
+            )
+        if group.get("bar_plots"):
+            _append_figure_series(
+                lines,
+                scenario_dir=scenario_dir,
+                assets=group["bar_plots"],
+                width=width,
+                caption=(
+                    rf"Bar plots of {title.lower()} metrics by algorithm across benchmark environments."
+                ),
+                label=rf"fig:{label_prefix}_barplots_by_algorithm",
                 placement=placement,
             )
         lines.append("")
@@ -415,6 +428,8 @@ def _build_standard_document(scenario_dir: Path, assets: Dict[str, Any]) -> str:
         lines.append(r"\end{figure}")
         lines.append("")
 
+    _append_timeseries_section(lines, scenario_dir, assets.get("timeseries") or [])
+
     stats_assets = assets.get("stats")
     if stats_assets:
         _append_stats_sections(lines, scenario_dir, stats_assets)
@@ -422,6 +437,21 @@ def _build_standard_document(scenario_dir: Path, assets: Dict[str, Any]) -> str:
     lines.append(r"\end{document}")
     lines.append("")
     return "\n".join(lines)
+
+
+def _append_timeseries_section(lines: List[str], scenario_dir: Path, figures: List[Path]) -> None:
+    """One figure per plots/timeseries_*.png, captioned by its .txt sidecar (LaTeX) if present."""
+    if not figures:
+        return
+    lines.append(r"\section{Time Series}")
+    lines.append("")
+    for figure in figures:
+        sidecar = figure.with_suffix(".txt")
+        caption = (sidecar.read_text(encoding="utf-8").strip() if sidecar.exists()
+                   else _tex(figure.stem.replace("_", " ")))
+        _append_figure(lines, image_path=_relative(figure, scenario_dir), width=r"\textwidth",
+                       caption=caption, label=f"fig:{figure.stem}", placement="htbp")
+        lines.append("")
 
 
 def _build_weighted_document(
@@ -567,7 +597,14 @@ def _collect_assets(
                 f"{group_key}_violinplots_by_algorithm.png",
             ],
         )
-        if not any([summary_table, weighted_table, box_plots, violin_plots]):
+        bar_plots = _find_existing_or_paginated(
+            plots,
+            [
+                f"{group_key}_barplots_by_navigator.png",
+                f"{group_key}_barplots_by_algorithm.png",
+            ],
+        )
+        if not any([summary_table, weighted_table, box_plots, violin_plots, bar_plots]):
             continue
         metric_groups.append(
             {
@@ -577,6 +614,7 @@ def _collect_assets(
                 "weighted_table": weighted_table,
                 "box_plots": box_plots,
                 "violin_plots": violin_plots,
+                "bar_plots": bar_plots,
             }
         )
 
@@ -586,10 +624,16 @@ def _collect_assets(
     )
     proxemic_plot = _find_first_existing(plots, ["proxemic_distances_intrusions.png"])
 
+    # Figures made outside benchmark_report and dropped into plots/ before it runs (e.g. the
+    # RAL time-series figures): plots/timeseries_*.png, in name order, each captioned by the
+    # LaTeX text of a .txt file next to it when there is one.
+    timeseries = sorted(plots.glob("timeseries_*.png")) if plots.exists() else []
+
     assets: Dict[str, Any] = {
         "metric_groups": metric_groups,
         "success_plot": success_plot,
         "proxemic_plot": proxemic_plot,
+        "timeseries": timeseries,
     }
 
     stats_assets = _gather_stats_assets(tables, plots)
@@ -602,6 +646,7 @@ def _collect_assets(
             success_plot is not None,
             proxemic_plot is not None,
             stats_assets is not None,
+            bool(timeseries),
         ]
     )
     if not has_reportable_assets:

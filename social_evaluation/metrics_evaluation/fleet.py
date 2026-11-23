@@ -35,7 +35,12 @@ from social_evaluation.metrics_evaluation.metrics import (
     avg_closest_person,
     minimum_distance_to_people,
 )
-from social_evaluation.metrics_evaluation.metrics_utils import metric, radius_for
+from social_evaluation.metrics_evaluation.metrics_utils import (
+    SocialSpace,
+    indicator_function,
+    metric,
+    radius_for,
+)
 
 
 def _one_row_per_time(df: pd.DataFrame) -> pd.DataFrame:
@@ -674,3 +679,53 @@ def fleet_person_intimate_personal_space_intrusions(
     values = np.array(list(shares.values()), dtype=float)
     value = float(np.nanmean(values)) if values.size and not np.all(np.isnan(values)) else np.nan
     return value, pd.DataFrame([shares])
+
+
+# Per-person proxemic zones (2026-11-11): for each person, the share of time the CLOSEST robot of the
+# fleet is in each zone (body gap; zones as indicator_function: intimate < 0.45 m, personal 0.45-1.2,
+# social 1.2-3.6, public >= 3.6), averaged over the people. The four zones are disjoint and cover every
+# valid sample, so the four values add up to 100 %; intimate + personal equals
+# fleet_person_intimate_personal_space_intrusions. Stacked, they are the people's version of the
+# per-robot zone metrics (whose fleet value, the worst robot per zone, does not add up).
+def _fleet_person_zone_share(
+    zone: SocialSpace,
+    df_agents_list: List[pd.DataFrame],
+    df_robots: Optional[Dict[str, pd.DataFrame]],
+    **kwargs,
+) -> Tuple[float, pd.DataFrame]:
+    name = f"fleet_person_{zone.name.lower()}_space_intrusions"
+    if not df_robots:
+        return _no_fleet_data(name)
+    gaps = robot_person_gaps(df_agents_list, df_robots, **kwargs)
+    if gaps.empty:
+        return np.nan, pd.DataFrame()
+    times = gaps["time"].to_numpy()
+    shares = {}
+    for i in range(len(df_agents_list)):
+        closest = gaps[[c for c in gaps.columns if c.endswith(f"|{i}")]].min(axis=1, skipna=True)
+        valid = closest.notna().to_numpy()
+        inside = np.array([bool(indicator_function(d, zone)) if ok else False
+                           for d, ok in zip(closest.to_numpy(), valid)])
+        shares[f"person_{i}"] = _time_share(times, inside, valid)
+    values = np.array(list(shares.values()), dtype=float)
+    value = float(np.nanmean(values)) if values.size and not np.all(np.isnan(values)) else np.nan
+    return value, pd.DataFrame([shares])
+
+
+def _make_fleet_person_zone_metric(zone: SocialSpace):
+    def _metric(
+        df_agents_list: List[pd.DataFrame],
+        df_robot: pd.DataFrame,
+        *args,
+        df_robots: Optional[Dict[str, pd.DataFrame]] = None,
+        **kwargs,
+    ) -> Tuple[float, pd.DataFrame]:
+        return _fleet_person_zone_share(zone, df_agents_list, df_robots, **kwargs)
+
+    _metric.__doc__ = (f"Mean over the people of the percentage of time the closest robot of the fleet "
+                       f"is in their {zone.name.lower()} zone (body gap).")
+    return _metric
+
+
+for _zone in SocialSpace:
+    metric(f"fleet_person_{_zone.name.lower()}_space_intrusions")(_make_fleet_person_zone_metric(_zone))

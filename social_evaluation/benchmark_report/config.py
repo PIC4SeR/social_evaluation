@@ -37,6 +37,9 @@ class BenchmarkConfig:
     metric_discard_failed: Dict[str, bool] = field(default_factory=dict)
     metric_group_aggregates: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     metric_group_plot_metrics: Dict[str, List[str]] = field(default_factory=dict)
+    # Per group, the metrics its summary table shows (all of the group's metrics when absent):
+    # the ``table_metrics`` list of a group, the table counterpart of ``plot_metrics``.
+    metric_group_table_metrics: Dict[str, List[str]] = field(default_factory=dict)
     """Per-metric override for *discard_failed_metrics*.
 
     Keys are metric column names (e.g. ``path_length``).  When a metric
@@ -101,7 +104,7 @@ def format_metric_groups(
         text = text.replace("_", " ").strip()
         return text.title() if text else group_key
 
-    reserved_group_keys = {"aggregate_metric", "plot_metrics"}
+    reserved_group_keys = {"aggregate_metric", "plot_metrics", "table_metrics"}
 
     for group_key, metrics_spec in metric_groups.items():
         formatted[group_key] = {}
@@ -114,6 +117,8 @@ def format_metric_groups(
                 continue
             if metric_key == "plot_metrics":
                 group_plot_metrics_raw = spec
+                continue
+            if metric_key == "table_metrics":   # read by table_metric_keys()
                 continue
             direction_key = spec.get("direction", "UP").upper()
             name = spec.get("name", metric_key)
@@ -209,6 +214,21 @@ def format_metric_groups(
             if selected_metric_keys:
                 plot_metric_keys[group_key] = selected_metric_keys
     return formatted, directions, discard_overrides, aggregate_specs, plot_metric_keys
+
+
+def table_metric_keys(metric_groups: Dict[str, Dict[str, Any]]) -> Dict[str, List[str]]:
+    """``{group_key: [metric_key, ...]}`` from each group's optional ``table_metrics`` list: the
+    metrics its summary table shows, in that order (only keys the group defines). Groups without the
+    list are absent, and their tables show every metric of the group."""
+    selected: Dict[str, List[str]] = {}
+    for group_key, metrics_spec in (metric_groups or {}).items():
+        raw = (metrics_spec or {}).get("table_metrics")
+        if isinstance(raw, (list, tuple)):
+            keys = [str(k) for k in raw if str(k) in metrics_spec and str(k) not in
+                    ("aggregate_metric", "plot_metrics", "table_metrics")]
+            if keys:
+                selected[group_key] = keys
+    return selected
 
 
 def format_intrusion_labels(

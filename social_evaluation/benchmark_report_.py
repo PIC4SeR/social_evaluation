@@ -21,6 +21,7 @@ from social_evaluation.benchmark_report import (
     generate_reports_for_scenario,
     resolve_path,
 )
+from social_evaluation.benchmark_report.config import table_metric_keys
 from social_evaluation.benchmark_report.tex_reports import MissingAssetError
 
 
@@ -802,6 +803,7 @@ def _build_benchmark_config(
         metric_discard_failed={**discard_overrides, **intrusion_discard_overrides},
         metric_group_aggregates=metric_group_aggregates,
         metric_group_plot_metrics=metric_group_plot_metrics,
+        metric_group_table_metrics=table_metric_keys(metric_groups_spec),
     )
     return config
 
