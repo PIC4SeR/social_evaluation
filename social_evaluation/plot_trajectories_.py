@@ -173,7 +173,7 @@ def plot_experiment_aggregate(
     map_metadata = data[exp[0]]["map_metadata"]
 
     df_trajectories_list = []
-    for i in range(1, len(exp)):
+    for i in range(len(exp)):
         source = data[exp[i]]["odometry"]
         if not use_odometry and "map_to_base_link" in data[exp[i]]["transforms"]:
             source = data[exp[i]]["transforms"]["map_to_base_link"]
@@ -195,6 +195,7 @@ def plot_experiment_aggregate(
         fig=fig,
         time_freq=time_freq,
         animate=animate,
+        colorbar=colorbar,
     )
     return ani
 

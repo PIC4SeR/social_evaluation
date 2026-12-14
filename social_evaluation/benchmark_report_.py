@@ -291,6 +291,26 @@ def _run_plots(
             font_sizes_prox = _parse_font_sizes(proxemic_cfg)
         report.plot_proxemic_intrusions(rows=n_rows, font_sizes=font_sizes_prox)
 
+    ts_cfg = outputs_cfg.get("plot_timeseries")
+    if _is_enabled(ts_cfg, False):
+        if not isinstance(ts_cfg, Mapping) or not ts_cfg.get("series_root"):
+            raise SystemExit("plot_timeseries needs a mapping with series_root "
+                             "(the metrics_evaluation --series-output-dir)")
+        _log("Plotting time series")
+        series_root = _resolve_required_path(ts_cfg["series_root"], base, "series_root")
+        written = report.plot_timeseries(
+            series_root,
+            quantities=ts_cfg.get("quantities"),
+            xmax=float(ts_cfg["xmax"]) if ts_cfg.get("xmax") is not None else None,
+            note=str(ts_cfg.get("note", "")),
+            ylabels=ts_cfg.get("ylabels"),
+            captions=ts_cfg.get("captions"),
+            hlines=ts_cfg.get("hlines"),
+            font_sizes=_parse_font_sizes(ts_cfg),
+        )
+        if not written:
+            _log(f"Warning: no time series of {report.config.navigators} for these episodes under {series_root}")
+
     heatmaps = (
         ("plot_pairwise_pvalue_heatmap", "p_adjusted"),
         ("plot_pairwise_mean_diff_heatmap", "mean_diff"),

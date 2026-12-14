@@ -111,6 +111,25 @@ The command loads already extracted data from `--data-file`, evaluates the
 metrics listed in `--metrics-file`, and writes the metrics dataframe to
 `--output-file`.
 
+## Fleet time series
+
+`--series-output-dir <dir>` also writes the fleet time series of every run in
+each input pickle. Each file is a list of per-run dicts with `t`, `run`,
+`result` and one array per quantity, placed at the input's path relative to
+`--base-path`, so the layout is the same as the metrics. The series are
+computed with the same `metrics_config` as the metrics (radii,
+`control_point_offset`, `hold_point`, social-potential parameters), on a
+0.1 s grid starting at the run's first robot sample (see
+`social_evaluation.metrics_evaluation.series`). Use `<dir>` as the
+`series_root` of benchmark_report's `plot_timeseries`. Every run in a file is
+written, whatever the `experiment_names`/`algorithms` filter in `config.yaml`.
+
+```bash
+metrics_evaluation \
+  --config-file config/config.yaml --metrics-file config/metrics.yaml \
+  --base-path filtered --base-output-dir metrics --series-output-dir series
+```
+
 ## Outcomes, pairing columns and surveys
 
 `--outcomes <dir or csv>` merges the harness's `*_outcomes.csv` files onto the

@@ -136,3 +136,62 @@ def test_marker_size_resolves_robot_models_and_agents():
     assert marker_size(sizes, "tb3_0") == 0.4
     assert marker_size(sizes, None) == 0.5
     assert marker_size(None, "jackal") == 0.15 and marker_size(None, None) == 0.13
+
+
+def _aggregated_run(offset: float) -> pd.DataFrame:
+    """A 2 s run of the robot and two agents, sampled at 0.1 s."""
+    t = np.round(np.arange(0.0, 2.05, 0.1), 2)
+    return pd.DataFrame(
+        {
+            "time": 100.0 + offset + t,
+            "position_x": t,
+            "position_y": np.full_like(t, offset),
+            "yaw": np.zeros_like(t),
+            "position_x_agent0": -t,
+            "position_y_agent0": np.ones_like(t),
+            "yaw_agent0": np.zeros_like(t),
+            "position_x_agent1": t,
+            "position_y_agent1": np.full_like(t, 2.0),
+            "yaw_agent1": np.zeros_like(t),
+        }
+    )
+
+
+def test_static_aggregated_plot_keeps_every_run_and_agent_once():
+    runs = [_aggregated_run(0.0), _aggregated_run(1.0), _aggregated_run(2.0)]
+    fig, ax = plt.subplots()
+    ani = plots.plot_trajectories_aggregated(runs, ax, fig=fig, animate=False)
+    assert ani is None
+    # one robot trail per run plus one trail per (agent, run): 3 + 2 * 3
+    assert len(ax.collections) == 3 + 2 * 3
+    # robot trails use the single-run robot colours (reds), agents the blues
+    robot, agent = ax.collections[0], ax.collections[3]
+    assert robot.cmap(1.0)[0] > robot.cmap(1.0)[2]
+    assert agent.cmap(1.0)[2] > agent.cmap(1.0)[0]
+    # elapsed time on the shared scale: every trail is coloured by its own 0..2 s
+    assert np.isclose(robot.get_array().max(), 2.0)
+    assert robot.norm.vmax == agent.norm.vmax
+    plt.close(fig)
+
+
+def test_plot_experiment_aggregate_includes_the_first_run():
+    from social_evaluation.plot_trajectories_ import plot_experiment_aggregate
+
+    def run(offset):
+        df = _aggregated_run(offset)
+        agents = [
+            pd.DataFrame({"time": df.time, "position_x": df[f"position_x_agent{j}"],
+                          "position_y": df[f"position_y_agent{j}"], "yaw": df[f"yaw_agent{j}"],
+                          "id": j})
+            for j in range(2)
+        ]
+        return {"odometry": df[["time", "position_x", "position_y", "yaw"]], "agents": agents,
+                "transforms": {}, "goal": (2.0, 0.0), "map": np.zeros((10, 10)),
+                "map_metadata": {"resolution": 0.5, "origin": [-2.5, -2.5, 0.0]}}
+
+    data = {f"e/ep/nav/experiment_{i}/experiment_{i}_0.db3": run(float(i)) for i in range(3)}
+    fig, ax = plt.subplots()
+    plot_experiment_aggregate(data, list(data), ax, fig, animate=False)
+    robot_y = sorted(c.get_segments()[0][0][1] for c in ax.collections[:3])
+    assert robot_y == [0.0, 1.0, 2.0]
+    plt.close(fig)

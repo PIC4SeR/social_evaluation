@@ -85,3 +85,50 @@ The following is the trajectory of the robot in the social navigation task.
 
 The following is the animation of the trajectory of the robot in the social navigation task.
 ![alt animation](images/experiment.gif?raw=true)
+
+## Representative runs side by side
+
+`representative_runs` picks the most representative run of each navigator and
+animates the chosen runs side by side in one video, for example to compare
+navigators on the same scenario or to show one example of each kind of failure.
+
+Every run is treated as a point in the space of a few metrics, each divided by
+its inter-quartile range over the runs being compared. A navigator's
+representative run is the one closest to the navigator's median point. A video
+is filled in one of two ways:
+
+- `panels: joint` (default): one panel per navigator, all from the same
+  episode, so every navigator faces the same initial conditions. The episode
+  chosen is the one where the summed distance of the navigators' closest runs
+  is smallest.
+- `panels: per_outcome`: one panel per (navigator, outcome), each panel being
+  the run closest to the median of that navigator's runs with that outcome.
+
+Before the selection, `outcome` (`all`, `success`, `failure`, `modal` or a list
+of results) and `exclude_modal` restrict which runs are considered. `modal`
+means each navigator's most frequent result.
+
+Each run is plotted with the same single-run plot as `plot_trajectories`, with
+the whole room in view: `<output>/<video>/<k>_<panel>.mp4` plus the last frame
+as `.png`. ffmpeg then combines the panels into `<output>/<video>.mp4`. Above
+each panel is the navigator's name. Once the panel's run has ended, its outcome
+and the configured metrics appear. `<output>/selection.json` lists the chosen
+runs, their distances and their bag keys.
+
+The inputs are the metric pickles and the extraction pickles they were
+computed from. `metrics_evaluation --base-path E --base-output-dir M` writes
+`M/<rel>.pickle` for `E/<rel>.pickle`, and a row's `run` is the
+`experiment_<run>` in its bag key.
+
+```bash
+representative_runs --config-file config/representative_runs.yaml --output-dir videos [--only crossing] [--reuse] [--jobs 4]
+```
+
+See `config/representative_runs.yaml` for the options: `metrics_root`,
+`extracted_roots`, `navigators`, `navigator_names`, the selection `metrics`,
+the `captions` format strings, the plotting options (`time_freq`, `fontsize`,
+`legend`, `ax_limits`, `marker_sizes`), and the `videos` list. `--reuse` keeps
+the per-run animations that are already plotted. Each plotting job takes about
+3 GB of memory. The building blocks (`metric_distances`, `select_joint`,
+`select_per_outcome`, `plot_run`, `compose`) can also be imported from
+`social_evaluation.representative_runs_`.

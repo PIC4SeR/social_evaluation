@@ -3,6 +3,7 @@
 from social_evaluation.common import path_contains
 from social_evaluation.metrics_evaluation import metrics_dict
 from social_evaluation.metrics_evaluation.metrics_utils import radius_for
+from social_evaluation.metrics_evaluation.series import data_series
 import pandas as pd
 from typing import Dict, Any, Union, List, Tuple, Optional
 from pathlib import Path, PosixPath
@@ -453,6 +454,14 @@ def main():
         default=None,
         help="Directory to save one metrics pickle per input (default: alongside each input)",
     )
+    parser.add_argument(
+        "--series-output-dir",
+        type=Path,
+        default=None,
+        help="Also write the fleet time series of every run (metrics_evaluation.series) under this "
+        "directory, one pickle per input at the input's path relative to --base-path (its name with "
+        "--data-file): the series_root of benchmark_report's plot_timeseries",
+    )
     argcomplete.autocomplete(parser)
     args = parser.parse_args()
 
@@ -531,6 +540,12 @@ def main():
         output_file.parent.mkdir(parents=True, exist_ok=True)
         with open(output_file, "wb") as file:
             pickle.dump(results, file)
+        if args.series_output_dir is not None:
+            series_file = args.series_output_dir / (
+                data_file.relative_to(args.base_path) if args.base_path is not None else data_file.name)
+            series_file.parent.mkdir(parents=True, exist_ok=True)
+            series_file.write_bytes(pickle.dumps(
+                data_series(data, metrics["metrics_config"]), protocol=pickle.HIGHEST_PROTOCOL))
         if survey is not None:
             expanded = expand_survey(results, survey)
             if expanded.empty:

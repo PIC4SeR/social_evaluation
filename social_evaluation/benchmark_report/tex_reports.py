@@ -624,9 +624,9 @@ def _collect_assets(
     )
     proxemic_plot = _find_first_existing(plots, ["proxemic_distances_intrusions.png"])
 
-    # Figures made outside benchmark_report and dropped into plots/ before it runs (e.g. the
-    # RAL time-series figures): plots/timeseries_*.png, in name order, each captioned by the
-    # LaTeX text of a .txt file next to it when there is one.
+    # Time-series figures (outputs.plot_timeseries, or any figure dropped into plots/ under that
+    # name): plots/timeseries_*.png, in name order, each captioned by the LaTeX text of a .txt
+    # file next to it when there is one.
     timeseries = sorted(plots.glob("timeseries_*.png")) if plots.exists() else []
 
     assets: Dict[str, Any] = {

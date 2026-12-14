@@ -641,6 +641,7 @@ def plot_trajectories_aggregated(
     animate: bool = True,
     dynamic_alpha: bool = True,
     plot_trajectory: bool = True,
+    colorbar: bool = False,
 ):
     """Plot the trajectories of the agents aggregated
 
@@ -650,9 +651,10 @@ def plot_trajectories_aggregated(
     :param time_start: Start time
     :param time_end: End time
     :param fig: Matplotlib figure
-    :param animate: Whether to animate the plot or not
+    :param animate: Whether to animate the plot or not (False: the last frame stays on ``ax``)
     :param dynamic_alpha: Whether to use dynamic alpha values
     :param plot_trajectory: Whether to plot the trajectory line or not
+    :param colorbar: Whether to add the elapsed-time colorbar
     """
 
     agent_num = df_trajectories_list[0].keys().str.contains("position_x_agent").sum()
@@ -669,6 +671,7 @@ def plot_trajectories_aggregated(
         animate=animate,
         image_width_multi=1.0,
         plot_trajectory=plot_trajectory,
+        colorbar=colorbar,
     )
     return ani
 
@@ -683,6 +686,7 @@ def animate_trajectories_aggregated(
     animate: bool = True,
     image_width_multi: float = 1.0,
     plot_trajectory: bool = True,
+    colorbar: bool = False,
 ) -> Optional[Animation]:
     """Animate the trajectories of the agents aggregated
 
@@ -690,9 +694,12 @@ def animate_trajectories_aggregated(
     :param fig: Matplotlib figure
     :param ax: Matplotlib axis
     :param agent_num: Number of agents
-    :param norm: Normalize object for the trajectory time
+    :param norm: Normalize object for the elapsed time, shared by all the runs
     :param time_freq: Frequency of the time to plot
-    :return: Matplotlib animation object
+    :param animate: Whether to animate; False keeps the last frame on ``ax`` and returns None
+    :param plot_trajectory: Whether to plot the trajectory lines
+    :param colorbar: Whether to add the elapsed-time colorbar
+    :return: Matplotlib animation object, or None when not animating
     """
 
     df_trajectories_rs_list = []
@@ -737,12 +744,21 @@ def animate_trajectories_aggregated(
         return artist
 
     last = draw(max_len - 1)
-    if last:
+    if colorbar and last:
         cb = plt.colorbar(last[0], ax=ax)
         cb.ax.set_ylabel(r"$\mathrm{Time\ [s]}$")
+    if not animate:
+        # A static plot keeps the last frame, as animate_trajectories does.
+        return None
     for art in last:
         art.remove()
     return _frame_by_frame(fig, max_len, draw, time_freq)
+
+
+def _elapsed_seconds(df_trajectories: pd.DataFrame, i: int) -> np.ndarray:
+    """Seconds since the first sample of a resampled run, for its first ``i + 1`` samples."""
+    elapsed = (df_trajectories.index - df_trajectories.index[0]).total_seconds()
+    return np.asarray(elapsed)[: i + 1]
 
 
 def plot_robot_aggregated(
@@ -760,23 +776,21 @@ def plot_robot_aggregated(
     :param df_trajectories_list: List of dataframes with the trajectories
     :param i: Index of the trajectory
     :param artist: List of artists
-    :param norm: Normalize object for the trajectory time
+    :param norm: Normalize object for the elapsed time, shared by all the runs
     :param plot_trajectory: Whether to plot the trajectory line or not
     """
+    if not plot_trajectory:
+        return
+    cmap = _visible(plt.cm.Reds)  # the robot colours of the single-run plot
     for df_trajectories in df_trajectories_list:
 
         x = np.array(df_trajectories["position_x"].iloc[: i + 1])
         y = np.array(df_trajectories["position_y"].iloc[: i + 1])
 
-        # get a vector with the time steps from the start in seconds
-        time_steps_from_start = df_trajectories.index - df_trajectories.index[0]
-        time_steps_from_start = time_steps_from_start.total_seconds().values
-
-        norm = mcolors.Normalize(vmin=0, vmax=time_steps_from_start.max())
-        # Plot the line collection for the agnet
-        lc_agent = pu.create_line_collection(x, y, time_steps_from_start, norm)
-        alphas = 0.7
-        lc_agent.set_alpha(alphas)
+        lc_agent = pu.create_line_collection(
+            x, y, _elapsed_seconds(df_trajectories, i), norm, cmap=cmap
+        )
+        lc_agent.set_alpha(0.7)
         lc_agent.set_linewidth(3)
         artist.append(ax.add_collection(lc_agent))
 
@@ -788,6 +802,7 @@ def plot_agents_aggregated(
     artist: List[Artist],
     agent_num: int,
     norm: mcolors.Normalize,
+    plot_trajectory: bool = True,
 ) -> None:
     """
     Plot the agents trajectory aggregated
@@ -797,36 +812,25 @@ def plot_agents_aggregated(
     :param i: Index of the trajectory
     :param artist: List of artists
     :param agent_num: Number of agents
-    :param norm: Normalize object for the trajectory time
+    :param norm: Normalize object for the elapsed time, shared by all the runs
+    :param plot_trajectory: Whether to plot the trajectory lines or not
     """
-
-    df_trajectories_list_rn = []
+    if not plot_trajectory:
+        return
     for j in range(agent_num):
-        for df_trajectories in df_trajectories_list:
-            df_trajectories_list_rn.append(
-                df_trajectories[
-                    [
-                        f"position_x_agent{j}",
-                        f"position_y_agent{j}",
-                        f"velocity_agent{j}",
-                        f"yaw_agent{j}",
-                    ]
-                ].rename(
-                    columns={
-                        f"position_x_agent{j}": "position_x",
-                        f"position_y_agent{j}": "position_y",
-                        f"velocity_agent{j}": "velocity",
-                        f"yaw_agent{j}": "yaw",
-                    }
-                )
+        agent_column_map = {
+            f"position_x_agent{j}": "position_x",
+            f"position_y_agent{j}": "position_y",
+            f"yaw_agent{j}": "yaw",
+        }
+        # agent j of every run (only agent j: each agent is drawn once per run)
+        agent_runs = [
+            df_trajectories.reindex(columns=agent_column_map.keys()).rename(
+                columns=agent_column_map
             )
-        plot_agent_aggregated(
-            ax,
-            df_trajectories_list_rn,
-            i,
-            artist,
-            norm,
-        )
+            for df_trajectories in df_trajectories_list
+        ]
+        plot_agent_aggregated(ax, agent_runs, i, artist, norm)
 
 
 def plot_agent_aggregated(
@@ -840,48 +844,28 @@ def plot_agent_aggregated(
     Plot the agent trajectory aggregated
 
     :param ax: Matplotlib axis
-    :param df_trajectories_list: List of dataframes with the trajectories
+    :param df_trajectories_list: The agent's trajectory in every run
     :param i: Index of the trajectory
     :param artist: List of artists
-    :param norm: Normalize object for the trajectory time
+    :param norm: Normalize object for the elapsed time, shared by all the runs
     """
-
-    trajectories_x = []
-    trajectories_y = []
-    norm = mcolors.Normalize(vmin=0, vmax=1)
-    # find the time steps from the start
-    max_time = 0
-    max_len = 0
-
+    cmap = plt.cm.Blues  # the pedestrian colours of the single-run plot
     for df_trajectories in df_trajectories_list:
-        time_steps_from_start = df_trajectories.index - df_trajectories.index[0]
-        time_steps_from_start = time_steps_from_start.total_seconds().values
-        max_time = max(max_time, time_steps_from_start.max())
-        max_len = max(len(time_steps_from_start), max_len)
-
-    time_steps_from_start = np.linspace(0, max_time, max_len)
-    norm = mcolors.Normalize(vmin=0, vmax=time_steps_from_start.max())
-    for df_trajectories in df_trajectories_list:
-
-        x_smooth = gaussian_filter1d(
-            np.array(df_trajectories["position_x"].iloc[: i + 1]), sigma=2
-        )
-        y_smooth = gaussian_filter1d(
-            np.array(df_trajectories["position_y"].iloc[: i + 1]), sigma=2
-        )
-
-        # get a vector with the time steps from the start in seconds
+        x = np.array(df_trajectories["position_x"].iloc[: i + 1])
+        y = np.array(df_trajectories["position_y"].iloc[: i + 1])
+        if len(x) < 2 or np.isnan(x).all():
+            continue
+        x_smooth = gaussian_filter1d(x, sigma=2)
+        y_smooth = gaussian_filter1d(y, sigma=2)
 
         lc_agent = pu.create_line_collection(
             x_smooth,
             y_smooth,
-            time_steps_from_start,
+            _elapsed_seconds(df_trajectories, i),
             norm,
+            cmap=cmap,
         )
-        alphas = 0.3
-        lc_agent.set_array(time_steps_from_start)
-        lc_agent.set_alpha(alphas)
+        lc_agent.set_alpha(0.3)
         lc_agent.set_linewidth(10)
-        # lc_agent.set_capstyle = "round"
         lc_agent.set_linestyle((0, (1, 10)))
         artist.append(ax.add_collection(lc_agent))

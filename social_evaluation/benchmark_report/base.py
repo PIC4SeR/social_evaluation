@@ -33,6 +33,7 @@ from .config import BenchmarkConfig
 from .plots import PlottingMixin
 from .rliable import RliableMixin
 from .tables import TableExportMixin
+from .timeseries import TimeseriesMixin
 
 
 def _apply_benchmark_report_rcparams() -> None:
@@ -44,7 +45,7 @@ def _apply_benchmark_report_rcparams() -> None:
     plt.rcParams["font.weight"] = "bold"
 
 
-class BenchmarkReportBase(StatsMixin, RliableMixin, PlottingMixin, TableExportMixin):
+class BenchmarkReportBase(StatsMixin, RliableMixin, PlottingMixin, TimeseriesMixin, TableExportMixin):
     sns.set_context("paper")
     _apply_benchmark_report_rcparams()
     """Encapsulate data loading, formatting, and shared helpers."""

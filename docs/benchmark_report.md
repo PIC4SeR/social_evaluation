@@ -608,6 +608,34 @@ it still work.
 | `n_rows` | `2` |
 | `font_sizes` | 60 everywhere, `xtick_label: 40`, `legend_ncol: 4` |
 
+#### `plot_timeseries`
+
+`plots/timeseries_NN_<quantity>.png` and `.txt`: one figure per fleet time series,
+with one panel per episode group (per displayed episode when there are no groups).
+Each navigator gets its median over runs (line) and inter-quartile range (band),
+plotted against the time since the run started. A curve is drawn only while at
+least half of the runs are still running. The series come from
+`metrics_evaluation --series-output-dir`, which uses the same layout as the
+metrics: `<series_root>/<navigator>/<env>/<episode>.pickle`.
+The quantities are `drift`, `spread`, `gap`, `potential`, `u_social`,
+`u_common`, `u_total` and `memory` (see
+`social_evaluation.metrics_evaluation.series`). A quantity that no run recorded
+is skipped, for example the `swarm_control` inputs in bags that lack those
+topics. The `.txt` file is the figure's LaTeX caption, and the LaTeX driver
+puts it under the figure.
+
+```yaml
+plot_timeseries:
+  series_root: results/series     # required: the --series-output-dir
+  quantities: [spread, gap]       # default: all, in the order above
+  xmax: 60                        # cut the time axis (s)
+  note: 'Appended to every caption.'
+  ylabels: {gap: 'clearance (m)'}
+  captions: {spread: 'Formation spread (m), ...'}
+  hlines: {gap: [[1.2, '--'], [0.45, ':']]}   # default for gap: the personal / intimate zone limits
+  font_sizes: {title: 12, axis_label: 11, tick_label: 10, legend: 10}
+```
+
 #### Pairwise heatmaps
 
 ```yaml
@@ -695,7 +723,8 @@ directories:
 1. per metric group: the summary table, followed by its box and violin figures
    (all pages);
 2. the success-rate and proxemic figures;
-3. a *Statistical tests* section built from `stats_summary.csv`: a summary
+3. the time-series figures (`plot_timeseries`), each with its `.txt` caption;
+4. a *Statistical tests* section built from `stats_summary.csv`: a summary
    sentence, then longtables of the significant omnibus tests, the listed
    post-hoc pairs and the success-rate test, followed by the p-value heatmaps.
 
@@ -733,6 +762,7 @@ pdflatex paper_report_episode18_annotated.tex
         ├── <group>_{box,violin}plots_by_navigator[_page<N>].png
         ├── <group>_{box,violin}plots_by_navigator[_page<N>].caption.txt
         ├── proxemic_distances_intrusions.png
+        ├── timeseries_NN_<quantity>.{png,txt}
         ├── stats/<episode_group>/<metric>_{pairwise_pvalues,mean_diff,hedges_g}.png
         └── rliable/
             ├── <metric>_interval_estimates.png

@@ -59,6 +59,7 @@ setup(
             "bag_extraction=social_evaluation.bag_extraction_:main",
             "data_filtering=social_evaluation.data_filtering_:main",
             "plot_trajectories=social_evaluation.plot_trajectories_:main",
+            "representative_runs=social_evaluation.representative_runs_:main",
             "metrics_evaluation=social_evaluation.metrics_evaluation_:main",
             "benchmark_report=social_evaluation.benchmark_report_:main",
             "formation_timeseries=social_evaluation.formation_timeseries_:main",

@@ -18,6 +18,7 @@ The editable install registers these console scripts:
 - `bag_extraction`
 - `data_filtering`
 - `plot_trajectories`
+- `representative_runs`
 - `metrics_evaluation`
 - `benchmark_report`
 
@@ -50,6 +51,7 @@ The package is divided into different parts:
 ### Plotting of the animations of the trajectories
 
 - [Trajectory plots](docs/trajectory_plots.md)
+- [Representative runs side by side](docs/trajectory_plots.md#representative-runs-side-by-side) (`representative_runs`)
 
 ### Computation of the social evaluation metrics
 

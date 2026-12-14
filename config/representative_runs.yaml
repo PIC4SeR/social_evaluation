@@ -1,0 +1,55 @@
+# representative_runs: animations of the most representative runs, side by side.
+# Relative paths are relative to this file.
+
+# metrics_evaluation --base-output-dir: <navigator>/<env>/<episode>.pickle
+metrics_root: results/metrics
+# the --base-path(s) those metrics were computed from: the same relative paths, one root per campaign if needed
+extracted_roots:
+  - filtered_bags
+
+navigators: [navigator_a, navigator_b]
+navigator_names:
+  navigator_a: A
+  navigator_b: B
+
+# Selection space: each run is a point in these metrics, each divided by its IQR over the video's runs.
+metrics:
+  - centroid_final_goal_distance
+  - fleet_min_distance_to_people
+  - fleet_person_intimate_personal_space_intrusions
+  - social_work_interaction
+# Shown under each panel once its run has ended (after the outcome); skipped where the run has no value.
+captions:
+  centroid_final_goal_distance: "FD {:.3f} m"
+  fleet_min_distance_to_people: "MDP {:.2f} m"
+  fleet_person_intimate_personal_space_intrusions: "PR(I+P) {:.1f} %"
+
+# Plotting, as in trajectory_plots.yaml
+time_freq: 0.1            # one frame every 0.1 s, played at 1 / time_freq fps (real time)
+fontsize: 14
+legend: false             # the robot-name legend of plot_trajectories
+ax_limits: auto           # auto: the extraction's obstacles (the room) + 0.15 m; or [xmin, xmax, ymin, ymax]
+marker_sizes:             # robots and agents drawn to scale (m)
+  robots: {turtlebot2: 0.356, jackal: 0.508, default: 0.4}
+  agent: 0.5
+  agent_collision_radius: 0.3
+
+videos:
+  # One panel per navigator, all from the episode where they are jointly closest to their medians.
+  - name: crossing
+    title: Crossing
+    episodes: ["crossing/*"]      # glob patterns on the metrics' experiment column (<env>/<episode>)
+    outcome: success              # all | success | failure | modal | [list of result strings]
+    panels: joint
+    metrics:                      # per-video override of the selection metrics / captions
+      - centroid_time_to_goal
+      - centroid_final_goal_distance
+      - fleet_min_distance_to_people
+      - social_work_interaction
+  # One panel per (navigator, failure kind other than the navigator's typical outcome).
+  - name: crossing_failures
+    title: Crossing failures
+    episodes: ["crossing/*"]
+    outcome: failure
+    exclude_modal: true
+    panels: per_outcome
